@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}登录 - AI Clawer{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 70vh;">
+    <div class="col-md-5 col-lg-4">
+        <div class="card p-4">
+            <div class="text-center mb-4">
+                <i class="bi bi-robot" style="font-size: 3rem; color: var(--primary);"></i>
+                <h4 class="fw-bold mt-2">登录 AI Clawer</h4>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">编程问答助手</p>
+            </div>
+
+            {% if error %}
+            <div class="alert alert-danger py-2" style="font-size: 0.9rem;">
+                <i class="bi bi-exclamation-circle"></i> {{ error }}
+            </div>
+            {% endif %}
+
+            <form method="post" action="/accounts/login/">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">用户名</label>
+                    <div class="input-group">
+                        <span class="input-group-text" style="background: transparent; border-color: var(--border-color);">
+                            <i class="bi bi-person" style="color: var(--text-muted);"></i>
+                        </span>
+                        <input type="text" class="form-control" name="username" placeholder="请输入用户名" required autofocus>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">密码</label>
+                    <div class="input-group">
+                        <span class="input-group-text" style="background: transparent; border-color: var(--border-color);">
+                            <i class="bi bi-lock" style="color: var(--text-muted);"></i>
+                        </span>
+                        <input type="password" class="form-control" name="password" placeholder="请输入密码" required>
+                    </div>
+                </div>
+                <div class="d-grid gap-2 mt-4">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <i class="bi bi-box-arrow-in-right"></i> 登录
+                    </button>
+                </div>
+            </form>
+
+            <div class="text-center mt-3" style="font-size: 0.9rem;">
+                <span style="color: var(--text-muted);">没有账号？</span>
+                <a href="/accounts/register/" style="color: var(--primary); text-decoration: none;">立即注册</a>
+            </div>
+            <div class="text-center mt-2" style="color: var(--text-muted); font-size: 0.8rem;">
+                <p>管理员: admin / admin123 | 测试用户: user / user123</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

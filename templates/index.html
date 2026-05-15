@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block title %}AI Clawer - 编程问答助手{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8 text-center py-5">
+        <div style="font-size: 4rem; margin-bottom: 1rem;">
+            <i class="bi bi-robot" style="color: var(--primary);"></i>
+        </div>
+        <h1 class="display-5 fw-bold mb-3" style="color: var(--text-light);">
+            AI Clawer <span style="color: var(--primary);">编程问答助手</span>
+        </h1>
+        <p class="lead mb-4" style="color: var(--text-muted);">
+            基于大模型 + 本地知识库的智能编程问答系统<br>
+            支持多数据源采集、混合检索、RAG增强生成
+        </p>
+        <div class="d-flex gap-3 justify-content-center mb-5">
+            <a href="/chat/" class="btn btn-primary btn-lg px-4">
+                <i class="bi bi-chat-dots"></i> 开始问答
+            </a>
+            <a href="/knowledge/" class="btn btn-outline-light btn-lg px-4">
+                <i class="bi bi-book"></i> 管理知识库
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- 功能特性 -->
+<div class="row g-4 mt-3">
+    <div class="col-md-4">
+        <div class="card h-100 p-4 text-center">
+            <div style="font-size: 2.5rem; color: var(--primary); margin-bottom: 1rem;">
+                <i class="bi bi-search"></i>
+            </div>
+            <h5 class="fw-bold mb-3">混合检索</h5>
+            <p style="color: var(--text-muted);">
+                关键词检索(Whoosh) + 语义向量检索(ChromaDB)双重保障，RRF融合排序，精准找到相关内容
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 p-4 text-center">
+            <div style="font-size: 2.5rem; color: var(--success); margin-bottom: 1rem;">
+                <i class="bi bi-globe2"></i>
+            </div>
+            <h5 class="fw-bold mb-3">多源采集</h5>
+            <p style="color: var(--text-muted);">
+                支持CSDN、掘金、博客园、知乎、Stack Overflow、菜鸟教程等12+数据源自动采集
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 p-4 text-center">
+            <div style="font-size: 2.5rem; color: var(--warning); margin-bottom: 1rem;">
+                <i class="bi bi-cpu"></i>
+            </div>
+            <h5 class="fw-bold mb-3">多模型支持</h5>
+            <p style="color: var(--text-muted);">
+                支持DeepSeek、智谱GLM、通义千问、Moonshot、OpenAI等主流大模型API
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- 系统状态 -->
+<div class="row mt-5">
+    <div class="col-12">
+        <div class="card p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-bar-chart"></i> 系统状态</h5>
+            <div class="row g-3" id="stats-panel">
+                <div class="col-md-3">
+                    <div class="p-3 rounded" style="background: rgba(99,102,241,0.1);">
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">知识库文档数</div>
+                        <div class="fs-4 fw-bold" style="color: var(--primary);">-</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="p-3 rounded" style="background: rgba(34,197,94,0.1);">
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">知识分块数</div>
+                        <div class="fs-4 fw-bold" style="color: var(--success);">-</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="p-3 rounded" style="background: rgba(245,158,11,0.1);">
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">向量索引数</div>
+                        <div class="fs-4 fw-bold" style="color: var(--warning);">-</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="p-3 rounded" style="background: rgba(239,68,68,0.1);">
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">爬虫任务数</div>
+                        <div class="fs-4 fw-bold" style="color: var(--danger);">-</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function loadStats() {
+    try {
+        const stats = await apiRequest('/knowledge/api/stats/');
+        const panels = document.querySelectorAll('#stats-panel .fs-4');
+        if (panels.length >= 2) {
+            panels[0].textContent = stats.total_documents || 0;
+            panels[1].textContent = stats.total_chunks || 0;
+        }
+    } catch(e) {
+        console.log('加载统计数据失败:', e);
+    }
+}
+loadStats();
+</script>
+{% endblock %}

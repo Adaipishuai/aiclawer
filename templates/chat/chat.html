@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+{% block title %}智能问答 - AI Clawer{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- 左侧聊天区域 -->
+    <div class="col-lg-9">
+        <div class="card" style="height: 75vh; display: flex; flex-direction: column;">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-chat-dots"></i> 智能问答</span>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="useKnowledge" checked>
+                        <label class="form-check-label" style="font-size: 0.85rem; color: var(--text-muted);">
+                            知识库增强
+                        </label>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger" onclick="clearChat()">
+                        <i class="bi bi-trash"></i> 清空
+                    </button>
+                </div>
+            </div>
+            <!-- 聊天消息区域 -->
+            <div id="chatMessages" style="flex: 1; overflow-y: auto; padding: 1.5rem;">
+                <div class="text-center" style="color: var(--text-muted); padding-top: 5rem;">
+                    <i class="bi bi-robot" style="font-size: 3rem; color: var(--primary); opacity: 0.5;"></i>
+                    <p class="mt-3">你好！我是编程问答助手，请输入你的问题</p>
+                    <p style="font-size: 0.85rem;">支持Python、Java、JavaScript等编程语言相关问题</p>
+                </div>
+            </div>
+            <!-- 输入区域 -->
+            <div style="padding: 1rem; border-top: 1px solid var(--border-color);">
+                <div class="input-group">
+                    <textarea id="messageInput" class="form-control" rows="1"
+                        placeholder="输入你的编程问题... (Enter发送, Shift+Enter换行)"
+                        style="resize: none; max-height: 120px;"></textarea>
+                    <button id="sendBtn" class="btn btn-primary px-4" onclick="sendMessage()">
+                        <i class="bi bi-send"></i> 发送
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧信息面板 -->
+    <div class="col-lg-3">
+        <!-- 参考来源 -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <i class="bi bi-journal-text"></i> 参考来源
+            </div>
+            <div class="card-body" id="sourcesPanel" style="max-height: 300px; overflow-y: auto;">
+                <div style="color: var(--text-muted); font-size: 0.9rem;">
+                    暂无参考来源
+                </div>
+            </div>
+        </div>
+        <!-- 快捷问题 -->
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-lightning"></i> 快捷问题
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-sm btn-outline-light text-start" onclick="quickAsk('Python的装饰器是什么？怎么使用？')">
+                        Python装饰器怎么用？
+                    </button>
+                    <button class="btn btn-sm btn-outline-light text-start" onclick="quickAsk('Django和Flask有什么区别？各自适合什么场景？')">
+                        Django vs Flask？
+                    </button>
+                    <button class="btn btn-sm btn-outline-light text-start" onclick="quickAsk('JavaScript的Promise是什么？如何处理异步？')">
+                        JS Promise异步处理
+                    </button>
+                    <button class="btn btn-sm btn-outline-light text-start" onclick="quickAsk('Git的rebase和merge有什么区别？')">
+                        Git rebase vs merge
+                    </button>
+                    <button class="btn btn-sm btn-outline-light text-start" onclick="quickAsk('Redis有哪些数据结构？各自适合什么场景？')">
+                        Redis数据结构
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .message {
+        display: flex;
+        margin-bottom: 1.5rem;
+        animation: fadeIn 0.3s ease-in;
+    }
+    .message.user {
+        flex-direction: row-reverse;
+    }
+    .message-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 1.2rem;
+    }
+    .message.user .message-avatar {
+        background: var(--primary);
+        color: white;
+        margin-left: 0.75rem;
+    }
+    .message.assistant .message-avatar {
+        background: var(--success);
+        color: white;
+        margin-right: 0.75rem;
+    }
+    .message-content {
+        max-width: 75%;
+        padding: 0.75rem 1rem;
+        border-radius: 12px;
+        line-height: 1.6;
+        font-size: 0.95rem;
+    }
+    .message.user .message-content {
+        background: var(--primary);
+        color: white;
+        border-bottom-right-radius: 4px;
+    }
+    .message.assistant .message-content {
+        background: #3a3a50;
+        color: var(--text-light);
+        border-bottom-left-radius: 4px;
+    }
+    .message-content pre {
+        background: #1e1e30;
+        border-radius: 8px;
+        padding: 0.75rem;
+        margin: 0.5rem 0;
+        overflow-x: auto;
+        font-size: 0.85rem;
+    }
+    .message-content code {
+        font-family: 'Consolas', 'Monaco', monospace;
+    }
+    .typing-indicator {
+        display: inline-flex;
+        gap: 4px;
+        padding: 8px 12px;
+    }
+    .typing-indicator span {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--text-muted);
+        animation: typing 1.4s infinite;
+    }
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typing {
+        0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+        30% { transform: translateY(-8px); opacity: 1; }
+    }
+    .source-item {
+        padding: 0.5rem 0;
+        border-bottom: 1px solid var(--border-color);
+        font-size: 0.85rem;
+    }
+    .source-item:last-child { border-bottom: none; }
+    .source-title {
+        color: var(--primary);
+        font-weight: 600;
+    }
+    .source-score {
+        color: var(--success);
+        font-size: 0.75rem;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chatMessages = document.getElementById('chatMessages');
+const messageInput = document.getElementById('messageInput');
+const sendBtn = document.getElementById('sendBtn');
+let isProcessing = false;
+
+// 自动调整输入框高度
+messageInput.addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+// Enter发送
+messageInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+    }
+});
+
+function addMessage(role, content) {
+    // 移除欢迎信息
+    const welcome = chatMessages.querySelector('.text-center');
+    if (welcome) welcome.remove();
+
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+    const avatar = role === 'user' ? 'bi-person' : 'bi-robot';
+    div.innerHTML = `
+        <div class="message-avatar"><i class="bi ${avatar}"></i></div>
+        <div class="message-content">${formatContent(content)}</div>
+    `;
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return div;
+}
+
+function addTypingIndicator() {
+    const div = document.createElement('div');
+    div.className = 'message assistant';
+    div.id = 'typing-indicator';
+    div.innerHTML = `
+        <div class="message-avatar"><i class="bi bi-robot"></i></div>
+        <div class="message-content">
+            <div class="typing-indicator"><span></span><span></span><span></span></div>
+        </div>
+    `;
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return div;
+}
+
+function formatContent(text) {
+    // 简单的markdown渲染
+    text = text.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+    text = text.replace(/`([^`]+)`/g, '<code style="background:#1e1e30;padding:2px 6px;border-radius:4px;">$1</code>');
+    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    text = text.replace(/\n/g, '<br>');
+    return text;
+}
+
+async function sendMessage() {
+    const message = messageInput.value.trim();
+    if (!message || isProcessing) return;
+
+    isProcessing = true;
+    sendBtn.disabled = true;
+    messageInput.value = '';
+    messageInput.style.height = 'auto';
+
+    // 添加用户消息
+    addMessage('user', message);
+
+    // 添加加载指示器
+    const typingEl = addTypingIndicator();
+
+    try {
+        const useKnowledge = document.getElementById('useKnowledge').checked;
+        const response = await apiRequest('/chat/api/send/', {
+            method: 'POST',
+            body: {
+                message: message,
+                use_knowledge: useKnowledge,
+                stream: false
+            }
+        });
+
+        // 移除加载指示器
+        typingEl.remove();
+
+        // 添加助手回复
+        addMessage('assistant', response.answer);
+
+        // 更新参考来源
+        updateSources(response.sources || []);
+    } catch (error) {
+        typingEl.remove();
+        addMessage('assistant', `抱歉，发生错误: ${error.message}`);
+    } finally {
+        isProcessing = false;
+        sendBtn.disabled = false;
+    }
+}
+
+function updateSources(sources) {
+    const panel = document.getElementById('sourcesPanel');
+    if (!sources || sources.length === 0) {
+        panel.innerHTML = '<div style="color: var(--text-muted); font-size: 0.9rem;">暂无参考来源</div>';
+        return;
+    }
+
+    panel.innerHTML = sources.map((s, i) => `
+        <div class="source-item">
+            <div class="source-title">${s.title || '参考资料' + (i+1)}</div>
+            <div style="color: var(--text-muted); margin: 4px 0;">${s.content || ''}</div>
+            <div class="d-flex gap-2">
+                <span class="source-score">相关度: ${s.score || '-'}</span>
+                <span style="color: var(--text-muted); font-size: 0.75rem;">${s.search_type || ''}</span>
+            </div>
+        </div>
+    `).join('');
+}
+
+function quickAsk(question) {
+    messageInput.value = question;
+    sendMessage();
+}
+
+async function clearChat() {
+    try {
+        await apiRequest('/chat/api/clear/', { method: 'POST' });
+        chatMessages.innerHTML = `
+            <div class="text-center" style="color: var(--text-muted); padding-top: 5rem;">
+                <i class="bi bi-robot" style="font-size: 3rem; color: var(--primary); opacity: 0.5;"></i>
+                <p class="mt-3">你好！我是编程问答助手，请输入你的问题</p>
+            </div>
+        `;
+        document.getElementById('sourcesPanel').innerHTML = '<div style="color: var(--text-muted); font-size: 0.9rem;">暂无参考来源</div>';
+        showToast('聊天记录已清空', 'success');
+    } catch(e) {
+        showToast('清空失败: ' + e.message, 'error');
+    }
+}
+
+// 加载历史记录
+async function loadHistory() {
+    try {
+        const data = await apiRequest('/chat/api/history/');
+        if (data.history && data.history.length > 0) {
+            const welcome = chatMessages.querySelector('.text-center');
+            if (welcome) welcome.remove();
+            data.history.forEach(msg => {
+                addMessage(msg.role, msg.content);
+            });
+        }
+    } catch(e) {
+        console.log('加载历史失败:', e);
+    }
+}
+loadHistory();
+</script>
+{% endblock %}

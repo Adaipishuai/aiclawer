@@ -1,0 +1,12 @@
+# AI Clawer - 编程问答助手
+django>=5.0
+djangorestframework>=3.14
+django-cors-headers>=4.3
+python-dotenv>=1.0
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.1
+whoosh>=2.7
+jieba>=0.42
+chromadb>=0.4
+tiktoken>=0.5

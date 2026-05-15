@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% block title %}数据采集 - AI Clawer{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h4 class="fw-bold mb-0"><i class="bi bi-globe2"></i> 数据采集</h4>
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createTaskModal">
+                    <i class="bi bi-plus-lg"></i> 创建任务
+                </button>
+                <button class="btn btn-outline-light" onclick="loadTasks()">
+                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示信息 -->
+    <div class="col-12">
+        <div class="card p-3" style="border-left: 3px solid var(--primary);">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-info-circle" style="color: var(--primary);"></i>
+                <span style="color: var(--text-muted); font-size: 0.9rem;">
+                    爬虫采用开放接口设计。请继承 <code>BaseSpider</code> 实现 <code>crawl()</code> 方法，
+                    然后在 <code>crawler/spiders/__init__.py</code> 中注册。
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 任务列表 -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-list-task"></i> 爬虫任务</span>
+                <span class="badge bg-primary" id="taskCount">0</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>任务名称</th>
+                                <th>数据源</th>
+                                <th>状态</th>
+                                <th>进度</th>
+                                <th>已爬取/目标</th>
+                                <th>创建时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="taskTableBody">
+                            <tr>
+                                <td colspan="7" class="text-center py-4" style="color: var(--text-muted);">
+                                    加载中...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 创建任务弹窗 -->
+<div class="modal fade" id="createTaskModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content" style="background: var(--bg-card); border: 1px solid var(--border-color);">
+            <div class="modal-header" style="border-bottom: 1px solid var(--border-color);">
+                <h5 class="modal-title">创建爬虫任务</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">任务名称 *</label>
+                    <input type="text" class="form-control" id="taskName" placeholder="如：爬取Python教程">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">数据源类型 *</label>
+                    <input type="text" class="form-control" id="taskSource" placeholder="如：custom（在 spiders/__init__.py 中注册）">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">关键词</label>
+                    <input type="text" class="form-control" id="taskKeywords" placeholder="如：python,django">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">起始URL</label>
+                    <input type="url" class="form-control" id="taskUrl" placeholder="https://...">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">最大爬取页数</label>
+                    <input type="number" class="form-control" id="taskMaxPages" value="50" min="1" max="500">
+                </div>
+            </div>
+            <div class="modal-footer" style="border-top: 1px solid var(--border-color);">
+                <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="createTask()">
+                    <i class="bi bi-plus-lg"></i> 创建任务
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function createTask() {
+    const name = document.getElementById('taskName').value.trim();
+    const source = document.getElementById('taskSource').value.trim();
+    if (!name || !source) { showToast('请填写任务名称和数据源', 'error'); return; }
+    try {
+        await apiRequest('/crawler/api/tasks/create/', {
+            method: 'POST',
+            body: {
+                name: name, source_type: source,
+                keywords: document.getElementById('taskKeywords').value.trim(),
+                url: document.getElementById('taskUrl').value.trim(),
+                max_pages: parseInt(document.getElementById('taskMaxPages').value) || 50,
+            }
+        });
+        bootstrap.Modal.getInstance(document.getElementById('createTaskModal')).hide();
+        showToast('任务创建成功', 'success');
+        loadTasks();
+    } catch(e) { showToast('创建失败: ' + e.message, 'error'); }
+}
+
+async function loadTasks() {
+    try {
+        const data = await apiRequest('/crawler/api/tasks/');
+        const tasks = data.tasks || [];
+        document.getElementById('taskCount').textContent = tasks.length;
+        const tbody = document.getElementById('taskTableBody');
+        if (!tasks.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4" style="color: var(--text-muted);">暂无任务</td></tr>';
+            return;
+        }
+        const sc = {pending:'secondary',running:'primary',completed:'success',failed:'danger',stopped:'warning'};
+        tbody.innerHTML = tasks.map(t => {
+            const p = t.max_pages > 0 ? Math.round(t.pages_crawled / t.max_pages * 100) : 0;
+            return `<tr>
+                <td><strong>${t.name}</strong></td>
+                <td><span class="badge bg-secondary">${t.source_type}</span></td>
+                <td><span class="badge bg-${sc[t.status]||'secondary'}">${t.status_display}</span></td>
+                <td><div class="progress" style="height:6px;width:80px;"><div class="progress-bar bg-${sc[t.status]||'secondary'}" style="width:${p}%"></div></div><small style="color:var(--text-muted)">${p}%</small></td>
+                <td>${t.pages_crawled} / ${t.max_pages}</td>
+                <td style="font-size:0.85rem;color:var(--text-muted)">${t.created_at}</td>
+                <td>
+                    ${t.status==='pending'||t.status==='stopped'?`<button class="btn btn-sm btn-outline-success" onclick="runTask(${t.id})"><i class="bi bi-play"></i></button>`:''}
+                    ${t.status==='running'?`<button class="btn btn-sm btn-outline-warning" onclick="stopTask(${t.id})"><i class="bi bi-stop"></i></button>`:''}
+                    <button class="btn btn-sm btn-outline-light" onclick="importTask(${t.id})" title="导入知识库"><i class="bi bi-cloud-upload"></i></button>
+                </td>
+            </tr>`;
+        }).join('');
+    } catch(e) { console.error('加载任务失败:', e); }
+}
+
+async function runTask(id) {
+    try { await apiRequest(`/crawler/api/tasks/${id}/run/`, {method:'POST'}); showToast('任务已启动','success'); setTimeout(loadTasks,2000); }
+    catch(e) { showToast('启动失败: '+e.message,'error'); }
+}
+async function stopTask(id) {
+    try { await apiRequest(`/crawler/api/tasks/${id}/stop/`, {method:'POST'}); showToast('任务已停止','success'); loadTasks(); }
+    catch(e) { showToast('停止失败: '+e.message,'error'); }
+}
+async function importTask(id) {
+    if (!confirm('将爬取数据导入知识库？')) return;
+    try { const r = await apiRequest(`/crawler/api/tasks/${id}/import/`, {method:'POST'}); showToast(r.message,'success'); }
+    catch(e) { showToast('导入失败: '+e.message,'error'); }
+}
+
+loadTasks();
+</script>
+{% endblock %}
